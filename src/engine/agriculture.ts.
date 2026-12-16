@@ -1,0 +1,294 @@
+
+export type CropType =
+  | "wheat"
+  | "corn"
+  | "rice"
+  | "barley"
+  | "potatoes"
+  | "vegetables"
+  | "fruits"
+  | "cotton";
+
+export interface AgriculturalFarm {
+  id: string;
+  name: string;
+  crop: CropType;
+  landArea: number;
+  yieldPerHectare: number;
+  waterAvailability: number;
+  technologyLevel: number;
+  productionCostPerTon: number;
+  sellingPricePerTon: number;
+}
+
+export interface FoodSupply {
+  crop: CropType;
+  domesticProduction: number;
+  imports: number;
+  exports: number;
+  domesticDemand: number;
+  strategicReserve: number;
+}
+
+export interface AgricultureReport {
+  totalLandArea: number;
+  totalProduction: number;
+  totalRevenue: number;
+  totalProductionCost: number;
+  agriculturalProfit: number;
+  foodAvailability: number;
+  foodSelfSufficiency: number;
+  reserveMonths: number;
+  waterEfficiency: number;
+}
+
+function validateFarm(farm: AgriculturalFarm): void {
+  const values = [
+    farm.landArea,
+    farm.yieldPerHectare,
+    farm.waterAvailability,
+    farm.technologyLevel,
+    farm.productionCostPerTon,
+    farm.sellingPricePerTon
+  ];
+
+  if (
+    !farm.id ||
+    !farm.name ||
+    !values.every(Number.isFinite) ||
+    values.some(value => value < 0) ||
+    farm.waterAvailability > 100 ||
+    farm.technologyLevel > 100
+  ) {
+    throw new Error("Invalid agricultural farm data.");
+  }
+}
+
+function validateSupply(supply: FoodSupply): void {
+  const values = [
+    supply.domesticProduction,
+    supply.imports,
+    supply.exports,
+    supply.domesticDemand,
+    supply.strategicReserve
+  ];
+
+  if (
+    !values.every(Number.isFinite) ||
+    values.some(value => value < 0)
+  ) {
+    throw new Error("Invalid food supply data.");
+  }
+}
+
+export function calculateFarmProduction(
+  farm: AgriculturalFarm
+): number {
+  validateFarm(farm);
+
+  const waterFactor = farm.waterAvailability / 100;
+  const technologyFactor =
+    0.5 + farm.technologyLevel / 200;
+
+  return (
+    farm.landArea *
+    farm.yieldPerHectare *
+    waterFactor *
+    technologyFactor
+  );
+}
+
+export function calculateFarmRevenue(
+  farm: AgriculturalFarm
+): number {
+  return (
+    calculateFarmProduction(farm) *
+    farm.sellingPricePerTon
+  );
+}
+
+export function calculateFarmProfit(
+  farm: AgriculturalFarm
+): number {
+  const production = calculateFarmProduction(farm);
+
+  const revenue =
+    production * farm.sellingPricePerTon;
+
+  const cost =
+    production * farm.productionCostPerTon;
+
+  return revenue - cost;
+}
+
+export function calculateFoodAvailability(
+  supply: FoodSupply
+): number {
+  validateSupply(supply);
+
+  return (
+    supply.domesticProduction +
+    supply.imports -
+    supply.exports
+  );
+}
+
+export function calculateFoodSelfSufficiency(
+  domesticProduction: number,
+  domesticDemand: number
+): number {
+  if (
+    !Number.isFinite(domesticProduction) ||
+    !Number.isFinite(domesticDemand) ||
+    domesticProduction < 0 ||
+    domesticDemand < 0
+  ) {
+    throw new Error("Invalid food production or demand.");
+  }
+
+  if (domesticDemand === 0) return 100;
+
+  return Math.min(
+    100,
+    (domesticProduction / domesticDemand) * 100
+  );
+}
+
+export function calculateFoodReserveMonths(
+  reserve: number,
+  monthlyDemand: number
+): number {
+  if (
+    !Number.isFinite(reserve) ||
+    !Number.isFinite(monthlyDemand) ||
+    reserve < 0 ||
+    monthlyDemand < 0
+  ) {
+    throw new Error("Invalid food reserve values.");
+  }
+
+  return monthlyDemand === 0
+    ? Infinity
+    : reserve / monthlyDemand;
+}
+
+export function calculateAgricultureReport(
+  farms: AgriculturalFarm[],
+  supplies: FoodSupply[]
+): AgricultureReport {
+  farms.forEach(validateFarm);
+  supplies.forEach(validateSupply);
+
+  const totalLandArea = farms.reduce(
+    (sum, farm) => sum + farm.landArea,
+    0
+  );
+
+  const totalProduction = farms.reduce(
+    (sum, farm) =>
+      sum + calculateFarmProduction(farm),
+    0
+  );
+
+  const totalRevenue = farms.reduce(
+    (sum, farm) =>
+      sum + calculateFarmRevenue(farm),
+    0
+  );
+
+  const totalProductionCost = farms.reduce(
+    (sum, farm) =>
+      sum +
+      calculateFarmProduction(farm) *
+        farm.productionCostPerTon,
+    0
+  );
+
+  const totalDomesticProduction = supplies.reduce(
+    (sum, supply) => sum + supply.domesticProduction,
+    0
+  );
+
+  const totalDemand = supplies.reduce(
+    (sum, supply) => sum + supply.domesticDemand,
+    0
+  );
+
+  const totalReserves = supplies.reduce(
+    (sum, supply) => sum + supply.strategicReserve,
+    0
+  );
+
+  const totalMonthlyDemand = totalDemand / 12;
+
+  const averageWaterEfficiency =
+    farms.length > 0
+      ? farms.reduce(
+          (sum, farm) => sum + farm.waterAvailability,
+          0
+        ) / farms.length
+      : 0;
+
+  return {
+    totalLandArea,
+    totalProduction,
+    totalRevenue,
+    totalProductionCost,
+    agriculturalProfit:
+      totalRevenue - totalProductionCost,
+    foodAvailability: supplies.reduce(
+      (sum, supply) =>
+        sum + calculateFoodAvailability(supply),
+      0
+    ),
+    foodSelfSufficiency:
+      calculateFoodSelfSufficiency(
+        totalDomesticProduction,
+        totalDemand
+      ),
+    reserveMonths:
+      calculateFoodReserveMonths(
+        totalReserves,
+        totalMonthlyDemand
+      ),
+    waterEfficiency: averageWaterEfficiency
+  };
+}
+
+export function updateFarmTechnology(
+  farm: AgriculturalFarm,
+  increase: number
+): AgriculturalFarm {
+  validateFarm(farm);
+
+  if (!Number.isFinite(increase)) {
+    throw new Error("Technology increase must be finite.");
+  }
+
+  return {
+    ...farm,
+    technologyLevel: Math.min(
+      100,
+      Math.max(0, farm.technologyLevel + increase)
+    )
+  };
+}
+
+export function updateWaterAvailability(
+  farm: AgriculturalFarm,
+  change: number
+): AgriculturalFarm {
+  validateFarm(farm);
+
+  if (!Number.isFinite(change)) {
+    throw new Error("Water change must be finite.");
+  }
+
+  return {
+    ...farm,
+    waterAvailability: Math.min(
+      100,
+      Math.max(0, farm.waterAvailability + change)
+    )
+  };
+}
