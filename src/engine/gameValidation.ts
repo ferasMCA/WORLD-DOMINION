@@ -24,12 +24,28 @@ function addIssue(
   message: string,
   countryId?: string
 ): void {
-  issues.push({
-    severity,
-    code,
-    message,
-    countryId,
-  });
+  issues.push({ severity, code, message, countryId });
+}
+
+function checkNumber(
+  value: number,
+  label: string,
+  countryId: string,
+  issues: ValidationIssue[],
+  allowZero = true
+): void {
+  if (
+    !Number.isFinite(value) ||
+    (allowZero ? value < 0 : value <= 0)
+  ) {
+    addIssue(
+      issues,
+      "error",
+      "INVALID_NUMBER",
+      `${label} في الدولة غير صالح.`,
+      countryId
+    );
+  }
 }
 
 function validateCountry(
@@ -40,66 +56,50 @@ function validateCountry(
     addIssue(
       issues,
       "error",
-      "INVALID_COUNTRY_ID",
+      "INVALID_COUNTRY",
       "الدولة تفتقد المعرف أو الاسم."
     );
     return;
   }
 
-  if (!Number.isFinite(country.population) || country.population < 0) {
-    addIssue(
-      issues,
-      "error",
-      "INVALID_POPULATION",
-      `عدد سكان ${country.name} غير صالح.`,
-      country.id
-    );
-  }
+  checkNumber(
+    country.economic.gdp,
+    "الناتج المحلي",
+    country.id,
+    issues
+  );
 
-  if (!Number.isFinite(country.area) || country.area <= 0) {
-    addIssue(
-      issues,
-      "error",
-      "INVALID_AREA",
-      `مساحة ${country.name} غير صالحة.`,
-      country.id
-    );
-  }
+  checkNumber(
+    country.population.total,
+    "عدد السكان",
+    country.id,
+    issues
+  );
 
-  if (!Number.isFinite(country.gdp) || country.gdp < 0) {
-    addIssue(
-      issues,
-      "error",
-      "INVALID_GDP",
-      `الناتج المحلي ${country.name} غير صالح.`,
-      country.id
-    );
-  }
+  checkNumber(
+    country.stability,
+    "الاستقرار",
+    country.id,
+    issues
+  );
+
+  checkNumber(
+    country.technologyLevel,
+    "مستوى التكنولوجيا",
+    country.id,
+    issues
+  );
 
   if (
-    !Number.isFinite(country.developmentIndex) ||
-    country.developmentIndex < 0 ||
-    country.developmentIndex > 1
+    country.stability > 100 ||
+    country.happiness < 0 ||
+    country.happiness > 100
   ) {
     addIssue(
       issues,
       "warning",
-      "INVALID_DEVELOPMENT_INDEX",
-      `مؤشر التنمية في ${country.name} خارج النطاق 0 إلى 1.`,
-      country.id
-    );
-  }
-
-  if (
-    !Number.isFinite(country.stability) ||
-    country.stability < 0 ||
-    country.stability > 100
-  ) {
-    addIssue(
-      issues,
-      "warning",
-      "INVALID_STABILITY",
-      `مؤشر الاستقرار في ${country.name} خارج النطاق 0 إلى 100.`,
+      "UNUSUAL_INDICATOR",
+      "أحد مؤشرات الدولة خارج النطاق المتوقع.",
       country.id
     );
   }
@@ -139,41 +139,70 @@ export function validateGameState(
   }
 
   for (const relation of relations) {
-    const firstExists = countryIds.has(relation.countryA);
-    const secondExists = countryIds.has(relation.countryB);
-
-    if (!firstExists || !secondExists) {
+    if (!countryIds.has(relation.countryId)) {
       addIssue(
         issues,
         "error",
-        "BROKEN_DIPLOMATIC_RELATION",
-        `علاقة دبلوماسية تشير إلى دولة غير موجودة: ${relation.countryA} / ${relation.countryB}.`
+        "UNKNOWN_RELATION_COUNTRY",
+        `العلاقة تشير إلى دولة غير موجودة: ${relation.countryId}.`,
+        relation.countryId
       );
     }
 
-    if (relation.countryA === relation.countryB) {
+    if (
+      !Number.isFinite(relation.relationship) ||
+      relation.relationship < -100 ||
+      relation.relationship > 100
+    ) {
       addIssue(
         issues,
         "warning",
-        "SELF_DIPLOMACY",
-        `الدولة ${relation.countryA} لديها علاقة دبلوماسية مع نفسها.`
+        "INVALID_RELATIONSHIP_SCORE",
+        `درجة العلاقة الدبلوماسية غير صالحة: ${relation.countryId}.`,
+        relation.countryId
       );
     }
   }
 
+  if (
+    state.date.month < 1 ||
+    state.date.month > 12 ||
+    state.date.year < 1 ||
+    state.date.turn < 0
+  ) {
+    addIssue(
+      issues,
+      "error",
+      "INVALID_GAME_DATE",
+      "تاريخ اللعبة أو رقم الدور غير صالح."
+    );
+  }
+
+  if (
+    state.selectedCountryId !== null &&
+    !countryIds.has(state.selectedCountryId)
+  ) {
+    addIssue(
+      issues,
+      "warning",
+      "UNKNOWN_SELECTED_COUNTRY",
+      "الدولة المختارة غير موجودة في العالم."
+    );
+  }
+
   const errors = issues.filter(
-    (issue) => issue.severity === "error"
+    item => item.severity === "error"
   ).length;
 
   const warnings = issues.filter(
-    (issue) => issue.severity === "warning"
+    item => item.severity === "warning"
   ).length;
 
   return {
     valid: errors === 0,
     errors,
     warnings,
-    issues,
+    issues
   };
 }
 
@@ -181,11 +210,11 @@ export function formatValidationReport(
   report: GameValidationReport
 ): string {
   const lines = [
-    "WORLD DOMINION - GAME VALIDATION",
+    "WORLD DOMINION - VALIDATION REPORT",
     `Status: ${report.valid ? "VALID" : "INVALID"}`,
     `Errors: ${report.errors}`,
     `Warnings: ${report.warnings}`,
-    "",
+    ""
   ];
 
   for (const issue of report.issues) {
