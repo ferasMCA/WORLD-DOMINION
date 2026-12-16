@@ -11,12 +11,10 @@ on:
 
 jobs:
   build:
-    name: TypeScript and Production Build
-
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -27,5 +25,5 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build game
+      - name: Build project
         run: npm run build
