@@ -1,0 +1,203 @@
+
+import {
+  COUNTRIES,
+  CountryProfile,
+  CountryRegion
+} from "./countries";
+
+export type CountryRankingMetric =
+  | "population"
+  | "gdp"
+  | "area"
+  | "developmentIndex"
+  | "stability";
+
+export type CountryRanking = {
+  rank: number;
+  country: CountryProfile;
+  value: number;
+};
+
+export type RegionStatistics = {
+  region: CountryRegion;
+  countryCount: number;
+  population: number;
+  gdp: number;
+  area: number;
+};
+
+export type WorldAnalytics = {
+  countryCount: number;
+  totalPopulation: number;
+  totalGDP: number;
+  totalArea: number;
+  averageDevelopmentIndex: number;
+  averageStability: number;
+};
+
+const REGIONS: CountryRegion[] = [
+  "Africa",
+  "Asia",
+  "Europe",
+  "North America",
+  "South America",
+  "Oceania"
+];
+
+export function rankCountries(
+  metric: CountryRankingMetric,
+  limit = COUNTRIES.length
+): CountryRanking[] {
+  const sorted = [...COUNTRIES].sort(
+    (a, b) => b[metric] - a[metric]
+  );
+
+  return sorted
+    .slice(0, Math.max(0, limit))
+    .map((country, index) => ({
+      rank: index + 1,
+      country,
+      value: country[metric]
+    }));
+}
+
+export function getRegionalStatistics(): RegionStatistics[] {
+  return REGIONS.map(region => {
+    const countries = COUNTRIES.filter(
+      country => country.region === region
+    );
+
+    return {
+      region,
+      countryCount: countries.length,
+      population: countries.reduce(
+        (sum, country) => sum + country.population,
+        0
+      ),
+      gdp: countries.reduce(
+        (sum, country) => sum + country.gdp,
+        0
+      ),
+      area: countries.reduce(
+        (sum, country) => sum + country.area,
+        0
+      )
+    };
+  });
+}
+
+export function getWorldAnalytics(): WorldAnalytics {
+  const countryCount = COUNTRIES.length;
+
+  if (countryCount === 0) {
+    return {
+      countryCount: 0,
+      totalPopulation: 0,
+      totalGDP: 0,
+      totalArea: 0,
+      averageDevelopmentIndex: 0,
+      averageStability: 0
+    };
+  }
+
+  return {
+    countryCount,
+    totalPopulation: COUNTRIES.reduce(
+      (sum, country) => sum + country.population,
+      0
+    ),
+    totalGDP: COUNTRIES.reduce(
+      (sum, country) => sum + country.gdp,
+      0
+    ),
+    totalArea: COUNTRIES.reduce(
+      (sum, country) => sum + country.area,
+      0
+    ),
+    averageDevelopmentIndex:
+      COUNTRIES.reduce(
+        (sum, country) => sum + country.developmentIndex,
+        0
+      ) / countryCount,
+    averageStability:
+      COUNTRIES.reduce(
+        (sum, country) => sum + country.stability,
+        0
+      ) / countryCount
+  };
+}
+
+export function getStrongestEconomies(
+  limit = 10
+): CountryRanking[] {
+  return rankCountries("gdp", limit);
+}
+
+export function getMostPopulatedCountries(
+  limit = 10
+): CountryRanking[] {
+  return rankCountries("population", limit);
+}
+
+export function getLargestCountries(
+  limit = 10
+): CountryRanking[] {
+  return rankCountries("area", limit);
+}
+
+export function getMostDevelopedCountries(
+  limit = 10
+): CountryRanking[] {
+  return rankCountries("developmentIndex", limit);
+}
+
+export function getMostStableCountries(
+  limit = 10
+): CountryRanking[] {
+  return rankCountries("stability", limit);
+}
+
+export function getCountryCountByRegion(
+  region: CountryRegion
+): number {
+  return COUNTRIES.filter(
+    country => country.region === region
+  ).length;
+}
+
+export function getCountriesAboveGDP(
+  minimumGDP: number
+): CountryProfile[] {
+  return COUNTRIES.filter(
+    country => country.gdp >= minimumGDP
+  ).sort((a, b) => b.gdp - a.gdp);
+}
+
+export function compareCountries(
+  firstId: string,
+  secondId: string
+): {
+  first: CountryProfile;
+  second: CountryProfile;
+  gdpDifference: number;
+  populationDifference: number;
+  areaDifference: number;
+} | null {
+  const first = COUNTRIES.find(
+    country => country.id === firstId.toUpperCase()
+  );
+
+  const second = COUNTRIES.find(
+    country => country.id === secondId.toUpperCase()
+  );
+
+  if (!first || !second) return null;
+
+  return {
+    first,
+    second,
+    gdpDifference: first.gdp - second.gdp,
+    populationDifference: first.population - second.population,
+    areaDifference: first.area - second.area
+  };
+}
